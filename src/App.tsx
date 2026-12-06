@@ -30,10 +30,16 @@ import { ElectronicsView } from './components/ElectronicsView';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { MediaModal } from './components/MediaModal';
 import { MusicView } from './components/MusicView';
+import {
+  OfflineIndicator,
+  PWAInstallBanner,
+  PWAInstallButton,
+} from './components/PWAInstallBanner';
 import { ProfileView } from './components/ProfileView';
 import { TasksView } from './components/TasksView';
 import { useWorkspaceStore } from './hooks/useWorkspaceStore';
 import type { AssistantMode, ChatMediaItem } from './types/assistant';
+import { resolveAssetUrl } from './utils/assetUrl';
 
 type SidebarSection = 'chats' | 'visuals' | 'videos';
 type DrawerKind = null | 'memory' | 'tools';
@@ -164,7 +170,7 @@ function WorkspaceApp() {
           className="flex items-center gap-2.5 text-xl font-bold tracking-tight font-display text-slate-950 dark:text-white whitespace-nowrap"
         >
           <img
-            src="/src/assets/images/screaming_speaker_logo_1796593224667.jpg"
+            src={resolveAssetUrl('/src/assets/images/screaming_speaker_logo_1796593224667.jpg')}
             alt="Siduris zvučnik"
             referrerPolicy="no-referrer"
             className="w-8 h-8 rounded-full object-cover ring-2 ring-blue-600 dark:ring-blue-400 shrink-0"
@@ -526,7 +532,7 @@ function WorkspaceApp() {
                 <Menu className="w-5 h-5" />
               </button>
               <img
-                src="/src/assets/images/screaming_speaker_logo_1796593224667.jpg"
+                src={resolveAssetUrl('/src/assets/images/screaming_speaker_logo_1796593224667.jpg')}
                 alt="Siduris"
                 referrerPolicy="no-referrer"
                 className="lg:hidden w-7 h-7 rounded-full object-cover ring-2 ring-blue-600 dark:ring-blue-400 shrink-0"
@@ -641,6 +647,8 @@ function WorkspaceApp() {
                 <span className="hidden sm:inline">Kalkulator</span>
               </button>
 
+              <PWAInstallButton />
+
               <button
                 type="button"
                 onClick={() => setDarkMode((prev) => !prev)}
@@ -658,7 +666,7 @@ function WorkspaceApp() {
         <main className="relative flex-1 min-h-0 flex flex-col overflow-hidden bg-white dark:bg-slate-950">
           {/* Light Mode Background (Photo 4) with bright white balance */}
           <img
-            src="/assets/aistudio/20230226_065456_9a0cc7b1.jpg"
+            src={resolveAssetUrl('/assets/aistudio/20230226_065456_9a0cc7b1.jpg')}
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
@@ -671,7 +679,7 @@ function WorkspaceApp() {
 
           {/* Dark Mode Background (Photo 3) with deep obsidian balance */}
           <img
-            src="/assets/aistudio/20230121_205637_8f7a34c0.jpg"
+            src={resolveAssetUrl('/assets/aistudio/20230121_205637_8f7a34c0.jpg')}
             alt=""
             aria-hidden="true"
             referrerPolicy="no-referrer"
@@ -683,6 +691,7 @@ function WorkspaceApp() {
           />
 
           <div className="relative z-10 flex-1 min-h-0 flex flex-col">
+            <PWAInstallBanner />
             <AssistantView
               profile={store.profile}
               interests={store.interests}
@@ -863,6 +872,9 @@ function WorkspaceApp() {
 
       {/* Lightbox / Schematic PDF / PDF Doc / Video Modal */}
       <MediaModal item={inspectedMedia} onClose={() => setInspectedMedia(null)} />
+
+      {/* Offline Status Toast */}
+      <OfflineIndicator />
     </div>
   );
 }

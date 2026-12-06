@@ -44,6 +44,7 @@ import type {
   UserProfile,
 } from '../types/assistant';
 import { LIMITS, sanitizeText } from '../utils/assistantContext';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { makeConversationTitle } from '../utils/sidurisParser';
 
 const LOCAL_KEYS = {
@@ -173,14 +174,14 @@ const REFERENCE_MEDIA: ChatMediaItem[] = [
     id: 'ref-img-lab',
     type: 'image',
     title: 'Elektronički radni stol i osciloskop',
-    imageDataUrl: '/src/assets/images/electronics_lab_bench_1796580886902.jpg',
+    imageDataUrl: resolveAssetUrl('/src/assets/images/electronics_lab_bench_1796580886902.jpg'),
     createdAtMs: 0,
   },
   {
     id: 'ref-img-synth',
     type: 'image',
     title: 'Analogni modularni sintisajzer studio',
-    imageDataUrl: '/src/assets/images/analog_synth_studio_1796580894428.jpg',
+    imageDataUrl: resolveAssetUrl('/src/assets/images/analog_synth_studio_1796580894428.jpg'),
     createdAtMs: 0,
   },
 ];

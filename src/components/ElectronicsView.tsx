@@ -2,6 +2,7 @@ import React, { useMemo, useState } from 'react';
 import { BookmarkPlus, Cpu, MessageSquare, Search } from 'lucide-react';
 import { ELECTRONICS_DOCS, type EngineeringDomain } from '../data/knowledgeBase';
 import type { AssistantMode, KnowledgeNote, UnitsPreference } from '../types/assistant';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import {
   calculate555Astable,
   calculateAcPower,
@@ -1556,7 +1557,7 @@ export const ElectronicsView: React.FC<ElectronicsViewProps> = ({
           <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 h-44 bg-slate-900">
             {!imgFailed ? (
               <img
-                src="/src/assets/images/electronics_lab_bench_1796580886902.jpg"
+                src={resolveAssetUrl('/src/assets/images/electronics_lab_bench_1796580886902.jpg')}
                 alt="Elektronički radni stol s PCB prototipom i osciloskopom"
                 referrerPolicy="no-referrer"
                 onError={() => setImgFailed(true)}

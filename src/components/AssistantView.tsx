@@ -20,6 +20,7 @@ import type {
   UserProfile,
 } from '../types/assistant';
 import { buildAssistantSystemPrompt } from '../utils/assistantContext';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { buildMediaFromReply, formatFileSize } from '../utils/sidurisParser';
 import { SidurisMessageBody } from './SidurisMessageBody';
 
@@ -254,6 +255,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         });
 
         if (!response.ok || !response.body) {
+          if (response.status === 404 || response.status === 405) {
+            throw new Error(
+              'Ova statična verzija (GitHub Pages) ne sadrži AI poslužitelj za razgovor uživo. Zadaci, bilješke, kalkulator, sheme i Studio za test zvučnika rade potpuno offline i na ovom linku.'
+            );
+          }
           const errBody = await response.json().catch(() => ({}));
           throw new Error(errBody.error || 'Poslužitelj nije odgovorio ispravno.');
         }
@@ -367,6 +373,11 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ text: textToAnalyze }),
       });
+      if (res.status === 404 || res.status === 405) {
+        throw new Error(
+          'Automatska analiza poruke zahtijeva aktivni Node poslužitelj, ali zadatke i interese možeš ručno uređivati u izborniku "Zadaci".'
+        );
+      }
       const data = (await res.json()) as ExtractedInsight & { error?: string };
       if (!res.ok) throw new Error(data.error || 'Neuspjela ekstrakcija.');
       setExtracted(data);
@@ -390,7 +401,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
           <div className="max-w-2xl mx-auto my-8 sm:my-14 rounded-2xl bg-white/80 dark:bg-slate-900/80 backdrop-blur-md border border-white dark:border-blue-500/35 p-5 sm:p-7 shadow-md space-y-3.5">
             <div className="flex items-center gap-3.5">
               <img
-                src="/src/assets/images/screaming_speaker_logo_1796593224667.jpg"
+                src={resolveAssetUrl('/src/assets/images/screaming_speaker_logo_1796593224667.jpg')}
                 alt="Siduris zvučnik"
                 referrerPolicy="no-referrer"
                 className="w-12 h-12 rounded-full object-cover ring-2 ring-blue-600 dark:ring-blue-400 shadow-sm shrink-0"

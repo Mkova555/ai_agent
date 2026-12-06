@@ -3,6 +3,7 @@ import { BookmarkPlus, MessageSquare, Music, Search } from 'lucide-react';
 import { MUSIC_HISTORY_DOCS, type MusicHistoryEntry } from '../data/knowledgeBase';
 import type { KnowledgeNote } from '../types/assistant';
 import { calculateBpmTimings, midiToFrequency } from '../utils/electronicsMath';
+import { resolveAssetUrl } from '../utils/assetUrl';
 import { SpeakerTestStudio } from './SpeakerTestStudio';
 
 interface MusicViewProps {
@@ -58,7 +59,7 @@ export const MusicView: React.FC<MusicViewProps> = ({
       <div className="relative rounded-xl overflow-hidden border border-slate-200 dark:border-slate-800 h-44 bg-slate-900">
         {!imgFailed ? (
           <img
-            src="/src/assets/images/analog_synth_studio_1796580894428.jpg"
+            src={resolveAssetUrl('/src/assets/images/analog_synth_studio_1796580894428.jpg')}
             alt="Analogni modularni sintisajzer i vrpčani snimač u studiju"
             referrerPolicy="no-referrer"
             onError={() => setImgFailed(true)}
