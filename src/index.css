@@ -1,0 +1,65 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  /* Luminous Electric Blue (matching user's glowing LED/monitor blue reference) */
+  --color-blue-50: #edf5ff;
+  --color-blue-100: #d6e8ff;
+  --color-blue-200: #add1ff;
+  --color-blue-300: #7ab5ff;
+  --color-blue-400: #3d95ff;
+  --color-blue-500: #0a78ff;
+  --color-blue-600: #005eff;
+  --color-blue-700: #004ad4;
+  --color-blue-800: #003ca8;
+  --color-blue-900: #042e7d;
+  --color-blue-950: #031947;
+
+  /* Crisp Pure-White Light & Deep Obsidian Dark Neutrals */
+  --color-slate-50: #ffffff;
+  --color-slate-100: #f1f5fb;
+  --color-slate-200: #dbe4f2;
+  --color-slate-300: #b8c7de;
+  --color-slate-400: #7f94b8;
+  --color-slate-500: #4c6285;
+  --color-slate-600: #334663;
+  --color-slate-700: #1f2e47;
+  --color-slate-800: #10192b;
+  --color-slate-900: #090f1c;
+  --color-slate-950: #04070f;
+}
+
+@layer base {
+  :root {
+    --font-display: 'Outfit', system-ui, sans-serif;
+    --font-sans: 'Plus Jakarta Sans', system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+  }
+
+  html {
+    font-family: var(--font-sans);
+    scroll-behavior: smooth;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, .font-display {
+    font-family: var(--font-display);
+  }
+
+  code, pre, .font-mono {
+    font-family: var(--font-mono);
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

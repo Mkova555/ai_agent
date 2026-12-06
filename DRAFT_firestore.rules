@@ -1,0 +1,273 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isVerifiedOwner(userId) {
+      return isVerified() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.displayName is string &&
+        data.displayName.size() >= 1 &&
+        data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        data.communicationStyle in ['direct', 'mentor', 'concise'] &&
+        data.unitsPreference in ['metric_e24', 'metric_e96', 'imperial'] &&
+        data.skillLevelElectronics in ['beginner', 'intermediate', 'advanced'] &&
+        data.skillLevelMusic in ['listener', 'producer', 'theorist'] &&
+        data.customRules is string &&
+        data.customRules.size() <= 1000 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidUserInterest(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.name is string &&
+        data.name.size() >= 1 &&
+        data.name.size() <= 120 &&
+        data.category in ['electronics', 'electrical', 'physics', 'cs', 'music', 'workflow', 'gear'] &&
+        data.detail is string &&
+        data.detail.size() <= 500 &&
+        data.weight in ['primary', 'secondary'] &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidDailyTask(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 160 &&
+        data.category in ['electronics', 'electrical', 'physics', 'cs', 'music', 'personal', 'parts'] &&
+        data.priority in ['high', 'medium', 'low'] &&
+        data.completed is bool &&
+        data.dueLabel is string &&
+        data.dueLabel.size() <= 60 &&
+        data.notes is string &&
+        data.notes.size() <= 800 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidKnowledgeNote(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.domain in ['electronics', 'electrical', 'physics', 'cs', 'music'] &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 160 &&
+        data.summary is string &&
+        data.summary.size() >= 1 &&
+        data.summary.size() <= 2000 &&
+        data.specLine is string &&
+        data.specLine.size() <= 240 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidConversation(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        data.title is string &&
+        data.title.size() >= 1 &&
+        data.title.size() <= 120 &&
+        data.createdAt is timestamp &&
+        data.updatedAt is timestamp;
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.ownerId is string &&
+        isValidId(data.ownerId) &&
+        data.ownerId == userId &&
+        data.ownerId == request.auth.uid &&
+        (!('conversationId' in data) || (data.conversationId is string && isValidId(data.conversationId))) &&
+        data.role in ['user', 'assistant'] &&
+        data.mode in ['unified', 'general', 'electronics', 'physics', 'cs', 'music'] &&
+        data.content is string &&
+        data.content.size() >= 1 &&
+        data.content.size() <= 16000 &&
+        (!('mediaJson' in data) || (data.mediaJson is string && data.mediaJson.size() <= 12000)) &&
+        data.modelUsed is string &&
+        data.modelUsed.size() >= 1 &&
+        data.modelUsed.size() <= 64 &&
+        data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isValidId(userId) && isOwner(userId);
+      allow list: if false;
+      allow create: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        incoming().keys().hasAll([
+          'ownerId', 'displayName', 'communicationStyle', 'unitsPreference',
+          'skillLevelElectronics', 'skillLevelMusic', 'customRules', 'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'ownerId', 'displayName', 'email', 'communicationStyle', 'unitsPreference',
+          'skillLevelElectronics', 'skillLevelMusic', 'customRules', 'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isValidId(userId) &&
+        isVerifiedOwner(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'communicationStyle', 'unitsPreference',
+          'skillLevelElectronics', 'skillLevelMusic', 'customRules', 'updatedAt'
+        ]);
+      allow delete: if false;
+
+      match /interests/{interestId} {
+        allow get: if isValidId(userId) && isValidId(interestId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(interestId) &&
+          isVerifiedOwner(userId) &&
+          incoming().keys().hasAll(['ownerId', 'name', 'category', 'detail', 'weight', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'name', 'category', 'detail', 'weight', 'createdAt', 'updatedAt']) &&
+          isValidUserInterest(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(interestId) &&
+          isVerifiedOwner(userId) &&
+          isValidUserInterest(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['name', 'category', 'detail', 'weight', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(interestId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isValidId(userId) && isValidId(taskId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(taskId) &&
+          isVerifiedOwner(userId) &&
+          incoming().keys().hasAll(['ownerId', 'title', 'category', 'priority', 'completed', 'dueLabel', 'notes', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'title', 'category', 'priority', 'completed', 'dueLabel', 'notes', 'createdAt', 'updatedAt']) &&
+          isValidDailyTask(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(taskId) &&
+          isVerifiedOwner(userId) &&
+          isValidDailyTask(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          (
+            incoming().diff(existing()).affectedKeys().hasOnly(['completed', 'updatedAt']) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['title', 'category', 'priority', 'completed', 'dueLabel', 'notes', 'updatedAt'])
+          );
+        allow delete: if isValidId(userId) && isValidId(taskId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /notes/{noteId} {
+        allow get: if isValidId(userId) && isValidId(noteId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(noteId) &&
+          isVerifiedOwner(userId) &&
+          incoming().keys().hasAll(['ownerId', 'domain', 'title', 'summary', 'specLine', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'domain', 'title', 'summary', 'specLine', 'createdAt', 'updatedAt']) &&
+          isValidKnowledgeNote(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(noteId) &&
+          isVerifiedOwner(userId) &&
+          isValidKnowledgeNote(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['domain', 'title', 'summary', 'specLine', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(noteId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /conversations/{conversationId} {
+        allow get: if isValidId(userId) && isValidId(conversationId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(conversationId) &&
+          isVerifiedOwner(userId) &&
+          incoming().keys().hasAll(['ownerId', 'title', 'createdAt', 'updatedAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'title', 'createdAt', 'updatedAt']) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isValidId(userId) &&
+          isValidId(conversationId) &&
+          isVerifiedOwner(userId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['title', 'updatedAt']);
+        allow delete: if isValidId(userId) && isValidId(conversationId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+
+      match /chatMessages/{messageId} {
+        allow get: if isValidId(userId) && isValidId(messageId) && isOwner(userId) && existing().ownerId == request.auth.uid;
+        allow list: if isValidId(userId) && isOwner(userId) && resource.data.ownerId == request.auth.uid;
+        allow create: if isValidId(userId) &&
+          isValidId(messageId) &&
+          isVerifiedOwner(userId) &&
+          incoming().keys().hasAll(['ownerId', 'role', 'mode', 'content', 'modelUsed', 'createdAt']) &&
+          incoming().keys().hasOnly(['ownerId', 'conversationId', 'role', 'mode', 'content', 'mediaJson', 'modelUsed', 'createdAt']) &&
+          isValidChatMessage(incoming(), userId) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isValidId(userId) && isValidId(messageId) && isVerifiedOwner(userId) && existing().ownerId == request.auth.uid;
+      }
+    }
+  }
+}

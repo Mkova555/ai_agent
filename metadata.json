@@ -1,0 +1,6 @@
+{
+  "name": "Siduris — Osobni Asistent",
+  "description": "Siduris je osobni pametni asistent za organizaciju dana, interese, elektroniku, elektrotehniku, fiziku, računarstvo, sheme i povijest glazbe.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

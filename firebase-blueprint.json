@@ -1,0 +1,325 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Personal assistant profile, preferences, and communication settings owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the profile owner.",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "displayName": {
+          "type": "string",
+          "description": "User's preferred display name.",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "email": {
+          "type": "string",
+          "format": "email",
+          "description": "Authenticated user email (strictly isolated to owner).",
+          "maxLength": 160
+        },
+        "communicationStyle": {
+          "type": "string",
+          "enum": ["direct", "mentor", "concise"],
+          "description": "How the assistant speaks and structures technical explanations."
+        },
+        "unitsPreference": {
+          "type": "string",
+          "enum": ["metric_e24", "metric_e96", "imperial"],
+          "description": "Preferred engineering unit system and resistor series."
+        },
+        "skillLevelElectronics": {
+          "type": "string",
+          "enum": ["beginner", "intermediate", "advanced"],
+          "description": "User experience level in electronics design."
+        },
+        "skillLevelMusic": {
+          "type": "string",
+          "enum": ["listener", "producer", "theorist"],
+          "description": "User experience level in music history and production."
+        },
+        "customRules": {
+          "type": "string",
+          "description": "Persistent behavioral instructions for the assistant.",
+          "maxLength": 1000
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server creation timestamp."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server update timestamp."
+        }
+      },
+      "required": [
+        "ownerId",
+        "displayName",
+        "communicationStyle",
+        "unitsPreference",
+        "skillLevelElectronics",
+        "skillLevelMusic",
+        "customRules",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "UserInterest": {
+      "title": "UserInterest",
+      "description": "Saved user interest, hardware gear, favorite genre, or component preference.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "enum": ["electronics", "electrical", "physics", "cs", "music", "workflow", "gear"]
+        },
+        "detail": {
+          "type": "string",
+          "maxLength": 500
+        },
+        "weight": {
+          "type": "string",
+          "enum": ["primary", "secondary"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "category",
+        "detail",
+        "weight",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DailyTask": {
+      "title": "DailyTask",
+      "description": "Daily task or engineering/music project milestone.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "category": {
+          "type": "string",
+          "enum": ["electronics", "electrical", "physics", "cs", "music", "personal", "parts"]
+        },
+        "priority": {
+          "type": "string",
+          "enum": ["high", "medium", "low"]
+        },
+        "completed": {
+          "type": "boolean"
+        },
+        "dueLabel": {
+          "type": "string",
+          "maxLength": 60
+        },
+        "notes": {
+          "type": "string",
+          "maxLength": 800
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "title",
+        "category",
+        "priority",
+        "completed",
+        "dueLabel",
+        "notes",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "KnowledgeNote": {
+      "title": "KnowledgeNote",
+      "description": "Saved electronics, electrical, physics, CS, or music history note.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "domain": {
+          "type": "string",
+          "enum": ["electronics", "electrical", "physics", "cs", "music"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 160
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 2000
+        },
+        "specLine": {
+          "type": "string",
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "domain",
+        "title",
+        "summary",
+        "specLine",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "A persistent Siduris conversation thread owned by a single user.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["ownerId", "title", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Persisted multi-turn conversation message between user and Siduris.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "conversationId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["user", "assistant"]
+        },
+        "mode": {
+          "type": "string",
+          "enum": ["unified", "general", "electronics", "physics", "cs", "music"]
+        },
+        "content": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 16000
+        },
+        "mediaJson": {
+          "type": "string",
+          "maxLength": 12000
+        },
+        "modelUsed": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "role",
+        "mode",
+        "content",
+        "modelUsed",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Private user preferences, communication rules, and PII isolated per authenticated user."
+    },
+    "/users/{userId}/interests/{interestId}": {
+      "schema": { "$ref": "#/entities/UserInterest" },
+      "description": "User's saved interests, hardware gear, and musical preferences."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/DailyTask" },
+      "description": "User's daily tasks and engineering/music milestones."
+    },
+    "/users/{userId}/notes/{noteId}": {
+      "schema": { "$ref": "#/entities/KnowledgeNote" },
+      "description": "User's saved technical calculations, schematics, and music history notes."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "User's Siduris conversation threads."
+    },
+    "/users/{userId}/chatMessages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Multi-turn assistant chat history for the user."
+    }
+  }
+}
