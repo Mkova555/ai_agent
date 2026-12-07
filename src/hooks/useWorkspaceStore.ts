@@ -279,7 +279,7 @@ export function useWorkspaceStore() {
         const initialProfile: Record<string, unknown> = {
           ownerId: uid,
           displayName: sanitizeText(
-            firebaseUser.displayName || 'Prijatelj',
+            firebaseUser.displayName || 'Rudy',
             LIMITS.displayNameMax
           ),
           communicationStyle: DEFAULT_PROFILE.communicationStyle,
@@ -349,7 +349,7 @@ export function useWorkspaceStore() {
           const d = freshProfile.data();
           setProfile({
             ownerId: uid,
-            displayName: String(d.displayName || 'Prijatelj'),
+            displayName: String(d.displayName || 'Rudy'),
             email: typeof d.email === 'string' ? d.email : undefined,
             communicationStyle: d.communicationStyle || 'direct',
             unitsPreference: d.unitsPreference || 'metric_e24',
