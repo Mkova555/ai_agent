@@ -327,21 +327,17 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         },
       ];
 
-            const candidateModels =
+      const candidateModels =
         speed === 'fast'
-          ? [
-              { model: 'gemini-2.5-flash-lite', useSearch: false },
-              { model: 'gemini-2.5-flash', useSearch: false },
-            ]
+          ? [{ model: 'gemini-3.5-flash-lite', useSearch: false }]
           : speed === 'deep'
             ? [
-                { model: 'gemini-3-pro-preview', useSearch: false },
-                { model: 'gemini-2.5-pro', useSearch: false },
-                { model: 'gemini-2.5-flash', useSearch: false },
+                { model: 'gemini-3.5-flash-lite', useSearch: true },
+                { model: 'gemini-3.5-flash-lite', useSearch: false },
               ]
             : [
-                { model: 'gemini-3-flash-preview', useSearch: false },
-                { model: 'gemini-2.5-flash', useSearch: false },
+                { model: 'gemini-3.5-flash-lite', useSearch: true },
+                { model: 'gemini-3.5-flash-lite', useSearch: false },
               ];
 
       try {
@@ -487,7 +483,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     try {
       const ai = new GoogleGenAI({ apiKey: trimmedKey });
       const response = await ai.models.generateContent({
-        model: 'gemini-2.5-flash',
+        model: 'gemini-3.5-flash-lite',
         contents: `Analiziraj sljedeći tekst korisnika i izdvoji konkretne dugoročne interese, opremu ili preferencije (za profil) te konkretne zadatke ako postoje. Vrati samo ono što je eksplicitno spomenuto, na hrvatskom jeziku.\n\nTekst:\n${textToAnalyze}`,
         config: {
           responseMimeType: 'application/json',
