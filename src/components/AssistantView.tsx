@@ -1,8 +1,11 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { GoogleGenAI, Type, type Part } from '@google/genai';
 import {
+  Check,
   FileText,
   Film,
   ImagePlus,
+  KeyRound,
   Send,
   Sparkles,
   Trash2,
@@ -47,6 +50,8 @@ interface AssistantViewProps {
   onSelectMedia: (item: ChatMediaItem) => void;
 }
 
+const API_KEY_STORAGE = 'siduris_gemini_api_key';
+
 const SPEED_OPTIONS: Array<{ id: ModelSpeed; label: string }> = [
   { id: 'fast', label: 'Brzo' },
   { id: 'balanced', label: 'Točno' },
@@ -72,6 +77,35 @@ function readFileAsDataUrl(file: File): Promise<string> {
   });
 }
 
+function isSafeHttpUrl(raw: string): boolean {
+  try {
+    const parsed = new URL(raw);
+    return parsed.protocol === 'http:' || parsed.protocol === 'https:';
+  } catch {
+    return false;
+  }
+}
+
+function formatGeminiClientError(error: unknown): string {
+  const raw = error instanceof Error ? error.message : String(error ?? '');
+  if (
+    raw.includes('API_KEY_INVALID') ||
+    raw.includes('API key not valid') ||
+    raw.includes('PERMISSION_DENIED') ||
+    raw.includes('401') ||
+    raw.includes('403')
+  ) {
+    return 'Neispravan Gemini API ključ. Klikni na "API ključ" iznad i provjeri jesi li ispravno zalijepila ključ iz Google AI Studija.';
+  }
+  if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
+    return 'Dosegnuto je ograničenje besplatnih upita (quota). Pričekaj minutu pa pokušaj ponovno.';
+  }
+  if (raw.includes('503') || raw.toLowerCase().includes('high demand')) {
+    return 'AI model je trenutno preopterećen. Pokušaj ponovno za nekoliko sekundi.';
+  }
+  return raw || 'Trenutno nije moguće dohvatiti odgovor modela.';
+}
+
 export const AssistantView: React.FC<AssistantViewProps> = ({
   profile,
   interests,
@@ -87,6 +121,17 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
   onAddTask,
   onSelectMedia,
 }) => {
+  const [apiKey, setApiKey] = useState<string>(() => {
+    try {
+      return localStorage.getItem(API_KEY_STORAGE) || '';
+    } catch {
+      return '';
+    }
+  });
+  const [apiKeyDraft, setApiKeyDraft] = useState(apiKey);
+  const [showKeySetup, setShowKeySetup] = useState<boolean>(() => !apiKey.trim());
+  const [keySavedBadge, setKeySavedBadge] = useState(false);
+
   const [speed, setSpeed] = useState<ModelSpeed>('balanced');
   const [input, setInput] = useState('');
   const [attachedFiles, setAttachedFiles] = useState<AttachedFile[]>([]);
@@ -109,6 +154,29 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
   useEffect(() => {
     threadEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   }, [messages.length, streamingText, conversationId]);
+
+  const handleSaveApiKey = (e: React.FormEvent) => {
+    e.preventDefault();
+    const cleaned = apiKeyDraft.trim();
+    setApiKey(cleaned);
+    try {
+      if (cleaned) {
+        localStorage.setItem(API_KEY_STORAGE, cleaned);
+      } else {
+        localStorage.removeItem(API_KEY_STORAGE);
+      }
+    } catch {
+      // ignore storage errors
+    }
+    if (cleaned) {
+      setErrorMsg(null);
+      setKeySavedBadge(true);
+      setTimeout(() => {
+        setKeySavedBadge(false);
+        setShowKeySetup(false);
+      }, 900);
+    }
+  };
 
   const processSelectedFiles = async (
     fileList: FileList | null,
@@ -180,12 +248,20 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
       setAttachedFiles((prev) => [...prev, ...accepted].slice(0, 4));
     }
   };
-
   const sendMessage = useCallback(
     async (overrideText?: string, overrideContextLabel?: string) => {
       const rawText = (overrideText ?? input).trim();
       const filesSnapshot = attachedFiles;
       if ((!rawText && filesSnapshot.length === 0) || isSending) return;
+
+      const trimmedKey = apiKey.trim();
+      if (!trimmedKey) {
+        setShowKeySetup(true);
+        setErrorMsg(
+          'Unesi svoj besplatni Gemini API ključ (iz Google AI Studija) u okvir iznad kako bi Siduris mogao odgovarati.'
+        );
+        return;
+      }
 
       const text =
         rawText ||
@@ -234,98 +310,134 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         activeToolContext: overrideContextLabel ?? activeContextLabel,
       });
 
-      try {
-        const response = await fetch('/api/chat', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            message: text,
-            history: historySnapshot,
-            systemInstruction,
-            speed,
-            attachments:
-              filesSnapshot.length > 0
-                ? filesSnapshot.map((att) => ({
-                    mimeType: att.mimeType,
-                    data: att.base64Data,
-                    name: att.name,
-                  }))
-                : undefined,
-          }),
+      const userParts: Part[] = [];
+      for (const att of filesSnapshot) {
+        userParts.push({
+          inlineData: {
+            mimeType: att.mimeType,
+            data: att.base64Data,
+          },
         });
+      }
+      userParts.push({ text });
 
-        if (!response.ok || !response.body) {
-          if (response.status === 404 || response.status === 405) {
-            throw new Error(
-              'Ova statična verzija (GitHub Pages) ne sadrži AI poslužitelj za razgovor uživo. Zadaci, bilješke, kalkulator, sheme i Studio za test zvučnika rade potpuno offline i na ovom linku.'
-            );
-          }
-          const errBody = await response.json().catch(() => ({}));
-          throw new Error(errBody.error || 'Poslužitelj nije odgovorio ispravno.');
-        }
+      const contents = [
+        ...historySnapshot.map((item) => ({
+          role: item.role === 'assistant' ? 'model' : 'user',
+          parts: [{ text: String(item.content || '') }],
+        })),
+        {
+          role: 'user',
+          parts: userParts,
+        },
+      ];
 
-        const reader = response.body.getReader();
-        const decoder = new TextDecoder();
-        let buffer = '';
+      const candidateModels =
+        speed === 'fast'
+          ? [
+              { model: 'gemini-2.5-flash-lite', useSearch: false },
+              { model: 'gemini-2.5-flash', useSearch: false },
+            ]
+          : speed === 'deep'
+            ? [
+                { model: 'gemini-2.5-pro', useSearch: true },
+                { model: 'gemini-2.5-flash', useSearch: true },
+                { model: 'gemini-2.5-flash', useSearch: false },
+              ]
+            : [
+                { model: 'gemini-2.5-flash', useSearch: true },
+                { model: 'gemini-2.5-flash', useSearch: false },
+              ];
+
+      try {
+        const ai = new GoogleGenAI({ apiKey: trimmedKey });
+        const groundingMap = new Map<string, { url: string; title: string }>();
         let fullReply = '';
-        let usedModel =
-          speed === 'fast' ? 'gemini-3.1-flash-lite' : 'gemini-4-hydrogen';
-        let groundedLinks: Array<{ url: string; title?: string }> = [];
+        let usedModel = candidateModels[0].model;
+        let lastError: unknown = null;
 
-        while (true) {
-          const { done, value } = await reader.read();
-          if (done) break;
-          buffer += decoder.decode(value, { stream: true });
-          const events = buffer.split('\n\n');
-          buffer = events.pop() ?? '';
+        for (const attempt of candidateModels) {
+          let emittedAnyText = false;
+          try {
+            const stream = await ai.models.generateContentStream({
+              model: attempt.model,
+              contents,
+              config: {
+                systemInstruction,
+                ...(attempt.useSearch ? { tools: [{ googleSearch: {} }] } : {}),
+              },
+            });
 
-          for (const ev of events) {
-            const line = ev.split('\n').find((l) => l.startsWith('data: '));
-            if (!line) continue;
-            const payload = JSON.parse(line.slice(6)) as {
-              type: 'meta' | 'chunk' | 'grounding' | 'done' | 'error';
-              text?: string;
-              model?: string;
-              links?: Array<{ url: string; title?: string }>;
-              error?: string;
-            };
-            if (payload.type === 'meta' && payload.model) {
-              usedModel = payload.model;
-            } else if (payload.type === 'chunk' && payload.text) {
-              fullReply += payload.text;
-              setStreamingText(fullReply);
-            } else if (payload.type === 'grounding' && Array.isArray(payload.links)) {
-              groundedLinks = payload.links;
-            } else if (payload.type === 'error') {
-              throw new Error(
-                payload.error || 'Greška tijekom generiranja odgovora.'
-              );
+            usedModel = attempt.model;
+            for await (const chunk of stream) {
+              const chunkText = chunk.text ?? '';
+              if (chunkText) {
+                emittedAnyText = true;
+                fullReply += chunkText;
+                setStreamingText(fullReply);
+              }
+
+              const chunks = chunk.candidates?.[0]?.groundingMetadata?.groundingChunks;
+              if (Array.isArray(chunks)) {
+                for (const gChunk of chunks) {
+                  const uri = gChunk?.web?.uri;
+                  if (
+                    typeof uri === 'string' &&
+                    isSafeHttpUrl(uri) &&
+                    !groundingMap.has(uri)
+                  ) {
+                    const title =
+                      typeof gChunk?.web?.title === 'string' && gChunk.web.title.trim()
+                        ? gChunk.web.title.trim()
+                        : new URL(uri).hostname.replace(/^www\./, '');
+                    groundingMap.set(uri, { url: uri, title });
+                  }
+                }
+              }
+            }
+
+            if (fullReply.trim()) {
+              break;
+            }
+          } catch (err) {
+            lastError = err;
+            if (emittedAnyText) {
+              throw err;
+            }
+            const msg = err instanceof Error ? err.message : String(err ?? '');
+            if (
+              msg.includes('API_KEY_INVALID') ||
+              msg.includes('API key not valid') ||
+              msg.includes('PERMISSION_DENIED')
+            ) {
+              throw err;
             }
           }
         }
 
-        if (fullReply.trim()) {
-          const replyMedia = buildMediaFromReply(
-            fullReply.trim(),
-            groundedLinks,
-            conversationId
-          );
-          await onAppendMessage({
-            conversationId,
-            role: 'assistant',
-            mode: 'unified',
-            content: fullReply.trim(),
-            media: replyMedia,
-            modelUsed: usedModel,
-          });
+        if (!fullReply.trim()) {
+          throw lastError ?? new Error('Model nije vratio tekstualni odgovor.');
         }
+
+        const groundedLinks = Array.from(groundingMap.values()).slice(0, 8);
+        const replyMedia = buildMediaFromReply(
+          fullReply.trim(),
+          groundedLinks,
+          conversationId
+        );
+
+        await onAppendMessage({
+          conversationId,
+          role: 'assistant',
+          mode: 'unified',
+          content: fullReply.trim(),
+          media: replyMedia,
+          modelUsed: usedModel,
+        });
+
         setActiveContextLabel(undefined);
       } catch (err) {
-        setErrorMsg(
-          err instanceof Error
-            ? err.message
-            : 'Greška pri komunikaciji s asistentom.'
-        );
+        setErrorMsg(formatGeminiClientError(err));
       } finally {
         setStreamingText('');
         setIsSending(false);
@@ -333,6 +445,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     },
     [
       activeContextLabel,
+      apiKey,
       attachedFiles,
       conversationId,
       input,
@@ -362,27 +475,95 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     }
     onClearPendingDraft();
   }, [pendingDraft, onClearPendingDraft, sendMessage]);
-
   const handleExtractInsights = async (textToAnalyze: string) => {
     if (!textToAnalyze.trim() || isExtracting) return;
+    const trimmedKey = apiKey.trim();
+    if (!trimmedKey) {
+      setShowKeySetup(true);
+      setErrorMsg(
+        'Za automatsko izdvajanje zadataka i interesa najprije unesi svoj Gemini API ključ iznad.'
+      );
+      return;
+    }
+
     setIsExtracting(true);
     setErrorMsg(null);
     try {
-      const res = await fetch('/api/extract-preferences', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ text: textToAnalyze }),
+      const ai = new GoogleGenAI({ apiKey: trimmedKey });
+      const response = await ai.models.generateContent({
+        model: 'gemini-2.5-flash',
+        contents: `Analiziraj sljedeći tekst korisnika i izdvoji konkretne dugoročne interese, opremu ili preferencije (za profil) te konkretne zadatke ako postoje. Vrati samo ono što je eksplicitno spomenuto, na hrvatskom jeziku.\n\nTekst:\n${textToAnalyze}`,
+        config: {
+          responseMimeType: 'application/json',
+          responseSchema: {
+            type: Type.OBJECT,
+            properties: {
+              interests: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    name: { type: Type.STRING },
+                    category: {
+                      type: Type.STRING,
+                      enum: [
+                        'electronics',
+                        'electrical',
+                        'physics',
+                        'cs',
+                        'music',
+                        'workflow',
+                        'gear',
+                      ],
+                    },
+                    detail: { type: Type.STRING },
+                    weight: {
+                      type: Type.STRING,
+                      enum: ['primary', 'secondary'],
+                    },
+                  },
+                  required: ['name', 'category', 'detail', 'weight'],
+                },
+              },
+              tasks: {
+                type: Type.ARRAY,
+                items: {
+                  type: Type.OBJECT,
+                  properties: {
+                    title: { type: Type.STRING },
+                    category: {
+                      type: Type.STRING,
+                      enum: [
+                        'electronics',
+                        'electrical',
+                        'physics',
+                        'cs',
+                        'music',
+                        'personal',
+                        'parts',
+                      ],
+                    },
+                    priority: {
+                      type: Type.STRING,
+                      enum: ['high', 'medium', 'low'],
+                    },
+                    dueLabel: { type: Type.STRING },
+                  },
+                  required: ['title', 'category', 'priority', 'dueLabel'],
+                },
+              },
+            },
+            required: ['interests', 'tasks'],
+          },
+        },
       });
-      if (res.status === 404 || res.status === 405) {
-        throw new Error(
-          'Automatska analiza poruke zahtijeva aktivni Node poslužitelj, ali zadatke i interese možeš ručno uređivati u izborniku "Zadaci".'
-        );
-      }
-      const data = (await res.json()) as ExtractedInsight & { error?: string };
-      if (!res.ok) throw new Error(data.error || 'Neuspjela ekstrakcija.');
-      setExtracted(data);
+
+      const parsed = JSON.parse(
+        (response.text ?? '{"interests":[],"tasks":[]}').trim()
+      ) as ExtractedInsight;
+      setExtracted(parsed);
     } catch (err) {
-      setErrorMsg(err instanceof Error ? err.message : 'Greška pri ekstrakciji.');
+      setErrorMsg(formatGeminiClientError(err));
     } finally {
       setIsExtracting(false);
     }
@@ -392,6 +573,60 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
 
   return (
     <div className="flex flex-col h-full min-h-0 max-w-4xl mx-auto w-full">
+      {/* API Key Setup Banner */}
+      {showKeySetup && (
+        <div className="mx-4 sm:mx-6 mt-3 rounded-xl border border-blue-200 dark:border-blue-500/40 bg-white/95 dark:bg-slate-900/95 backdrop-blur-md p-3.5 shadow-md space-y-2.5">
+          <div className="flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-bold text-slate-900 dark:text-white">
+              <KeyRound className="w-4 h-4 text-blue-600 dark:text-blue-400 shrink-0" />
+              <span>Gemini API ključ (sprema se samo na tvoj uređaj)</span>
+            </div>
+            {apiKey && (
+              <button
+                type="button"
+                onClick={() => setShowKeySetup(false)}
+                className="p-1 text-slate-500 hover:text-slate-800 dark:hover:text-slate-200"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            )}
+          </div>
+          <p className="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">
+            Zalijepi svoj besplatni ključ s{' '}
+            <a
+              href="https://aistudio.google.com/apikey"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-blue-600 dark:text-blue-400 underline font-medium"
+            >
+              aistudio.google.com/apikey
+            </a>{' '}
+            kako bi Siduris mogao odgovarati izravno na mobitelu bez poslužitelja.
+          </p>
+          <form onSubmit={handleSaveApiKey} className="flex gap-2">
+            <input
+              type="password"
+              value={apiKeyDraft}
+              onChange={(e) => setApiKeyDraft(e.target.value)}
+              placeholder="AIzaSy..."
+              className="flex-1 min-w-0 rounded-lg border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-950 px-3 py-1.5 text-xs text-slate-900 dark:text-white focus:outline-none focus:border-blue-600"
+            />
+            <button
+              type="submit"
+              className="px-3.5 py-1.5 rounded-lg bg-blue-600 hover:bg-blue-700 text-white text-xs font-semibold flex items-center gap-1.5 shrink-0"
+            >
+              {keySavedBadge ? (
+                <>
+                  <Check className="w-3.5 h-3.5" />
+                  <span>Spremljeno</span>
+                </>
+              ) : (
+                <span>Spremi ključ</span>
+              )}
+            </button>
+          </form>
+        </div>
+      )}
       {/* Scrollable Thread Canvas */}
       <div
         data-testid="chat-thread"
@@ -568,9 +803,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         )}
 
         <div ref={threadEndRef} />
-      </div>
-
-      {/* Taller Bottom Composer with Image + PDF + Video Upload */}
+       {/* Taller Bottom Composer with Image + PDF + Video Upload */}
       <div className="px-4 sm:px-6 pb-4 pt-2 shrink-0">
         <form
           onSubmit={(e) => {
@@ -727,6 +960,20 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
                 <span>Video</span>
               </button>
 
+              <button
+                type="button"
+                onClick={() => setShowKeySetup((prev) => !prev)}
+                className={`px-2.5 py-1.5 text-xs font-semibold rounded-lg flex items-center gap-1 transition-colors ${
+                  apiKey
+                    ? 'text-emerald-700 dark:text-emerald-400 hover:bg-emerald-50 dark:hover:bg-slate-800'
+                    : 'text-amber-700 dark:text-amber-400 bg-amber-50/80 dark:bg-amber-950/40'
+                }`}
+                title="Postavi ili promijeni Gemini API ključ"
+              >
+                <KeyRound className="w-3.5 h-3.5" />
+                <span>API ključ</span>
+              </button>
+
               {messages.length > 0 && (
                 <button
                   type="button"
@@ -773,3 +1020,4 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
     </div>
   );
 };
+     </div>
