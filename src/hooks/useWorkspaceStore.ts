@@ -553,7 +553,7 @@ export function useWorkspaceStore() {
           sanitizeText(
             updates.displayName ?? profile.displayName,
             LIMITS.displayNameMax
-          ) || 'Prijatelj',
+          ) || 'Rudy',
         customRules: sanitizeText(
           updates.customRules ?? profile.customRules,
           LIMITS.customRulesMax
