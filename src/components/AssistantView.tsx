@@ -95,13 +95,7 @@ function formatGeminiClientError(error: unknown): string {
     raw.includes('401') ||
     raw.includes('403')
   ) {
-    return 'Neispravan Gemini API ključ. Klikni na "API ključ" iznad i provjeri jesi li ispravno zalijepila ključ iz Google AI Studija.';
-  }
-  if (raw.includes('RESOURCE_EXHAUSTED') || raw.includes('429')) {
-    return 'Dosegnuto je ograničenje besplatnih upita (quota). Pričekaj minutu pa pokušaj ponovno.';
-  }
-  if (raw.includes('503') || raw.toLowerCase().includes('high demand')) {
-    return 'AI model je trenutno preopterećen. Pokušaj ponovno za nekoliko sekundi.';
+    return 'Neispravan Gemini API ključ. Klikni na "API ključ" iznad i provjeri ključ.';
   }
   return raw || 'Trenutno nije moguće dohvatiti odgovor modela.';
 }
@@ -333,7 +327,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
         },
       ];
 
-      const candidateModels =
+            const candidateModels =
         speed === 'fast'
           ? [
               { model: 'gemini-2.5-flash-lite', useSearch: false },
@@ -341,12 +335,12 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
             ]
           : speed === 'deep'
             ? [
-                { model: 'gemini-2.5-pro', useSearch: true },
-                { model: 'gemini-2.5-flash', useSearch: true },
+                { model: 'gemini-3-pro-preview', useSearch: false },
+                { model: 'gemini-2.5-pro', useSearch: false },
                 { model: 'gemini-2.5-flash', useSearch: false },
               ]
             : [
-                { model: 'gemini-2.5-flash', useSearch: true },
+                { model: 'gemini-3-flash-preview', useSearch: false },
                 { model: 'gemini-2.5-flash', useSearch: false },
               ];
 
