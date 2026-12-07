@@ -1,20 +1,17 @@
-# Build and deploy Siduris (Vite + React + PWA) to GitHub Pages
-name: Deploy Siduris to GitHub Pages
+# .github/workflows/deploy.yml
 
+# Build and deploy Siduris (Vite + React + PWA) to GitHub Pagesname: Deploy Siduris to GitHub Pages
 on:
   push:
     branches: ["main", "master"]
   workflow_dispatch:
-
 permissions:
   contents: read
   pages: write
   id-token: write
-
 concurrency:
   group: "pages"
   cancel-in-progress: false
-
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -30,10 +27,9 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: "22"
-          cache: "npm"
 
       - name: Install dependencies
-        run: npm ci
+        run: npm install
 
       - name: Build production bundle & PWA
         env:
@@ -44,7 +40,6 @@ jobs:
         run: |
           touch dist/.nojekyll
           cp dist/index.html dist/404.html
-
       - name: Upload GitHub Pages artifact
         uses: actions/upload-pages-artifact@v3
         with:
@@ -60,3 +55,5 @@ jobs:
       - name: Deploy to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v5
+
+
