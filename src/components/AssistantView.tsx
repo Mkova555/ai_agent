@@ -334,19 +334,21 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
       ];
 
       const candidateModels =
-  speed === 'fast'
-    ? [
-        { model: 'gemini-3.5-flash-lite', useSearch: false },
-      ]
-    : speed === 'deep'
-      ? [
-          { model: 'gemini-3.5-flash-lite', useSearch: true },
-          { model: 'gemini-3.5-flash-lite', useSearch: false },
-        ]
-      : [
-          { model: 'gemini-3.5-flash-lite', useSearch: true },
-          { model: 'gemini-3.5-flash-lite', useSearch: false },
-        ];
+        speed === 'fast'
+          ? [
+              { model: 'gemini-2.5-flash-lite', useSearch: false },
+              { model: 'gemini-2.5-flash', useSearch: false },
+            ]
+          : speed === 'deep'
+            ? [
+                { model: 'gemini-2.5-pro', useSearch: true },
+                { model: 'gemini-2.5-flash', useSearch: true },
+                { model: 'gemini-2.5-flash', useSearch: false },
+              ]
+            : [
+                { model: 'gemini-2.5-flash', useSearch: true },
+                { model: 'gemini-2.5-flash', useSearch: false },
+              ];
 
       try {
         const ai = new GoogleGenAI({ apiKey: trimmedKey });
