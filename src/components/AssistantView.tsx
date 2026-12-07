@@ -648,7 +648,7 @@ export const AssistantView: React.FC<AssistantViewProps> = ({
               />
               <div>
                 <h2 className="text-base sm:text-lg font-bold text-slate-950 dark:text-white">
-                  Bok Rudy, ja sam Siduris.
+                  Bok {profile.displayName}, ja sam Siduris.
                 </h2>
                 <p className="text-xs text-slate-600 dark:text-slate-300">
                   Tvoj osobni inženjerski i organizacijski asistent
