@@ -446,7 +446,7 @@ export const MUSIC_HISTORY_DOCS: MusicHistoryEntry[] = [
 
 export const DEFAULT_PROFILE: UserProfile = {
   ownerId: 'local-guest',
-  displayName: 'Prijatelj',
+  displayName: 'Rudy',
   communicationStyle: 'direct',
   unitsPreference: 'metric_e24',
   skillLevelElectronics: 'intermediate',
